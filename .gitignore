@@ -21,6 +21,8 @@ Thumbs.db
 venv
 node_modules
 llm
+output
+iw_sft-main
 .sass-cache
 
 # Temp File

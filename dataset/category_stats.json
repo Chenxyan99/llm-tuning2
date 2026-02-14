@@ -1,0 +1,18 @@
+{
+  "total": 22102,
+  "success": 11138,
+  "failure": 0,
+  "batch": 0,
+  "multi_turn": 0,
+  "tradeoff": 0,
+  "complex": 0,
+  "fuzzy": 0,
+  "recovery": 0,
+  "slew_fail": 1413,
+  "energy_fail": 1533,
+  "reschedule": 4988,
+  "no_access_window": 1845,
+  "param_invalid": 358,
+  "unknown_failure": 111,
+  "no_window": 716
+}

@@ -1,0 +1,70 @@
+{
+  "input": "outputs/auto_balanced_samples.jsonl",
+  "seed": 42,
+  "ratios": {
+    "train": 0.9,
+    "val": 0.05,
+    "test": 0.05
+  },
+  "counts": {
+    "total": 22102,
+    "train": 19891,
+    "val": 1106,
+    "test": 1105
+  },
+  "by_category": {
+    "success": {
+      "total": 11138,
+      "train": 10024,
+      "val": 557,
+      "test": 557
+    },
+    "energy_fail": {
+      "total": 1533,
+      "train": 1380,
+      "val": 77,
+      "test": 76
+    },
+    "reschedule": {
+      "total": 4988,
+      "train": 4489,
+      "val": 249,
+      "test": 250
+    },
+    "slew_fail": {
+      "total": 1413,
+      "train": 1272,
+      "val": 71,
+      "test": 70
+    },
+    "no_access_window": {
+      "total": 1845,
+      "train": 1660,
+      "val": 92,
+      "test": 93
+    },
+    "param_invalid": {
+      "total": 358,
+      "train": 322,
+      "val": 18,
+      "test": 18
+    },
+    "unknown_failure": {
+      "total": 111,
+      "train": 100,
+      "val": 6,
+      "test": 5
+    },
+    "no_window": {
+      "total": 716,
+      "train": 644,
+      "val": 36,
+      "test": 36
+    }
+  },
+  "outputs": {
+    "train": "outputs/auto_balanced_samples.train.jsonl",
+    "val": "outputs/auto_balanced_samples.val.jsonl",
+    "test": "outputs/auto_balanced_samples.test.jsonl"
+  }
+}

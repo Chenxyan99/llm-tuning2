@@ -1,0 +1,42 @@
+{
+  "base_model": "./Qwen3-8B",
+  "dataset": "./dataset/auto_balanced_samples.test.jsonl",
+  "models": [
+    {
+      "model": "Focal",
+      "adapter_path": "output\\Qwen3-8B-sft-focal_final",
+      "predictions": "eval_results\\341_main_table\\predictions_Focal.jsonl",
+      "dataset": "./dataset/auto_balanced_samples.test.jsonl"
+    },
+    {
+      "model": "CE",
+      "adapter_path": "output\\Qwen3-8B-sft-ce_final",
+      "predictions": "eval_results\\341_main_table\\predictions_CE.jsonl",
+      "dataset": "./dataset/auto_balanced_samples.test.jsonl"
+    },
+    {
+      "model": "IW-SFT",
+      "adapter_path": "output\\Qwen3-8B-sft-iwsft_final",
+      "predictions": "eval_results\\341_main_table\\predictions_IW-SFT.jsonl",
+      "dataset": "./dataset/auto_balanced_samples.test.jsonl"
+    },
+    {
+      "model": "LiLAW",
+      "adapter_path": "output\\Qwen3-8B-sft-lilaw_final",
+      "predictions": "eval_results\\341_main_table\\predictions_LiLAW.jsonl",
+      "dataset": "./dataset/auto_balanced_samples.test.jsonl"
+    },
+    {
+      "model": "CAW-CE",
+      "adapter_path": "output\\Qwen3-8B-sft-linupperreweightedce_final",
+      "predictions": "eval_results\\341_main_table\\predictions_CAW-CE.jsonl",
+      "dataset": "./dataset/auto_balanced_samples.test.jsonl"
+    },
+    {
+      "model": "PSWA",
+      "adapter_path": "output\\Qwen3-8B-sft-pswa_final",
+      "predictions": "eval_results\\341_main_table\\predictions_PSWA.jsonl",
+      "dataset": "./dataset/auto_balanced_samples.test.jsonl"
+    }
+  ]
+}

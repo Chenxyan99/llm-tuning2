@@ -1,0 +1,176 @@
+🔍 详细逐段分析
+1) 当前模型 CE 计算
+outputs = model(**model_inputs)
+logits = outputs.logits
+
+shift_labels = labels[..., 1:].contiguous()
+shift_logits = logits[..., :-1, :].contiguous()
+
+token_ce_cur, valid = per_token_ce_from_logits(shift_logits, shift_labels, ignore_index=-100)
+
+
+正确：按序列 shift 方式算 token 级 CE loss。
+
+valid mask 是为了排除 pad/subtoken ignore index。
+
+建议：确保 per_token_ce_from_logits() 的实现返回的是 per token CE，不是对序列整合的平均，否则后续重权失真。
+
+2) reference 模型 forward
+model.eval()
+with torch.inference_mode():
+    with model.disable_adapter():
+        ref_outputs = model(**model_inputs)
+        ...
+        token_ce_ref, _ = per_token_ce_from_logits(ref_shift_logits, shift_labels, ignore_index=-100)
+        mean_ref = (token_ce_ref * valid).sum(dim=1) / valid_count
+
+
+重点注意点：
+
+disable_adapter() 表示用相同基础模型但禁用 LoRA/adapter 参数（参考策略）。这是常用 trick，避免显存上再加载一个完整 reference 模型。
+
+使用 torch.inference_mode() 可以节省显存，而不保存 grad。
+
+model.eval() 锁定 dropout/batchnorm，这也是按 reference 推理常用做法。
+
+看不出错误。
+
+3) importance weight 的计算
+with torch.no_grad():
+    diff = (mean_ref - mean_cur).to(dtype=torch.float32)
+    iw = torch.exp(diff * float(self.iwsft_temp))
+    if clamp_max > 0:
+        iw = iw.clamp(0.0, clamp_max)
+
+
+分析：
+
+diff = mean_ref - mean_cur：如果当前 loss 更低，则 diff 更大，exp(diff / temp) 会更大权重。
+这是论文里重要性比率（current vs reference）的实现变体。
+
+考虑 iwsft_temp（温度参数），控制权重分布“尖锐程度”。
+
+clamp_max 用于防止权重过大，避免梯度爆炸。这部分在实践中也很关键。
+
+可行性分析：
+
+这个权重设计等价于：
+
+w = \exp\left(\frac{\text{mean_ref} - \text{mean_cur}}{T}\right)
+
+如果 mean_ref 远大于 mean_cur → high weight；反之 → small weight。
+
+这是一个可行的 importance weighting 机制。
+
+4) 用权重加权 token loss
+weighted = (token_ce_cur * valid) * iw[:, None]
+denom = valid.sum().clamp_min(1).to(dtype=weighted.dtype)
+loss = weighted.sum() / denom
+
+
+这段：
+
+用
+
+weighted_token_loss = token_ce_cur * weight
+
+
+再除以 denom（valid token 数量 or batch count）
+
+这样算出来的 loss 是 “weighted average token loss”，与标准 CE loss 的计算结构一致。
+
+建议：
+如果想更精确对比不同 batch size 的平均，也可以用 iw.sum() 作为 denom 或每条 sample 的 sum of weights，但目前用 valid token count 也合理。
+
+❗ 有几点值得优化或注意的地方
+1) 参考 forward 的显存释放
+del shift_logits, logits
+...
+del ref_shift_logits, ref_logits, ref_outputs
+
+
+这种主动 del 是有必要的，但更稳妥写法是：
+
+torch.cuda.empty_cache()
+
+
+尤其在 QLoRA 下某些临时 tensor 仍被缓存在缓存分配器中。
+
+2) return_outputs 对 visibility 的控制
+
+这部分代码把 outputs 在只求 loss 场景下删掉，这样训练和 evaluation 输出都能兼顾，这比较合理。
+
+3) Temperature/Clamping tuning
+
+论文里提到 importance weighting 有可能需要缩放/截断以稳定训练，这里用 iwsft_temp 和 iwsft_clamp_max 进行了控制：
+
+temp 大 → 权重更平滑 → 接近普通 SFT
+
+temp 小 → 差异更大 → 更强调 high importance samples
+
+建议调参范围：
+
+iwsft_temp ∈ [0.1, 1.0]
+iwsft_clamp_max ∈ [3.0, 10.0]
+
+
+实际使用时可以观察权重分布（mean/variance）是否合理。
+
+👍 显存/性能角度看
+
+这个实现是 典型的 iw-SFT 实现：
+
+参考模型 forward 用 no_grad() → 几乎不占 backward graph activation
+
+权重计算与主体 CE forward backward 相比显存成本很小
+
+它不会像 MinorSFT 那样需要完整参考模型 training graph
+
+因此从显存需求来看：
+
+iw-SFT peak ≈ CE + small forward cache
+
+
+不会显存爆满。
+
+📌 是否与论文表述吻合
+
+这个实现把论文里权重重加权的一种常用 variant 落地了：
+
+不是直接用 “概率比 exp(logp_cur - logp_ref)” 计算，而是用 CE difference 来构造权重差异。
+由于 CE 与 log-likelihood 是一一对应关系（CE = −logp），所以：
+
+mean_ref - mean_cur = -logp_ref + logp_cur
+                      = log(p_cur / p_ref)
+
+
+所以这个差值是 log likelihood 比值 的等价表达。
+
+用 exp( diff / temp ) 就和 paper 中通过概率比重写权重等价。
+
+因此这是一个 数学上等价的实现。
+
+⛔ 潜在边缘问题 & 建议修复
+❗ 1) mean_ref - mean_cur float32 转换
+
+这是为了数值稳定性，将权重变换到 float32 再做 exp 是合理的。
+
+不过这段可能要注意：
+
+iw = torch.exp(diff * float(self.iwsft_temp))
+
+
+当 diff 很大时可能溢出 → clamp_max 有意义。
+
+建议更稳妥做法是：
+
+iw = torch.exp(torch.clamp(diff / temp, -max_val, max_val))
+
+❗ 2) Batch 维度下权重是否归一化
+
+目前是按 token count 直接 scale 平均，如果你想做 batch 智能归一化，也可以在 denom 用 iw.sum()：
+
+loss = weighted.sum() / (iw.sum() * valid_count_per_sample.mean())
+
+
+这取决于你希望更新方向更偏向 “重权样本” 还是 “整体 scale”。论文没有绝对规定。

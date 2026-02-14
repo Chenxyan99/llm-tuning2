@@ -1,0 +1,58 @@
+{
+  "scene_definition": {
+    "Scene0": {
+      "n_val": 0
+    },
+    "Scene1": {
+      "n_val": 1,
+      "n_viol": 0
+    },
+    "Scene2": {
+      "n_val": 1,
+      "n_viol": 1
+    },
+    "Scene3": {
+      "n_val": 2,
+      "n_viol": 1,
+      "require_second_pass": true
+    }
+  },
+  "splits": [
+    {
+      "split": "train",
+      "input": "D:\\llm-agent\\code\\dataset_init\\outputs\\auto_balanced_samples.train.jsonl",
+      "total": 19891,
+      "scene0": 2726,
+      "scene1": 11778,
+      "scene2": 2652,
+      "scene3": 2735,
+      "unmatched": 0,
+      "unmatched_breakdown": {},
+      "require_scene3_pass": true
+    },
+    {
+      "split": "val",
+      "input": "D:\\llm-agent\\code\\dataset_init\\outputs\\auto_balanced_samples.val.jsonl",
+      "total": 1106,
+      "scene0": 152,
+      "scene1": 657,
+      "scene2": 148,
+      "scene3": 149,
+      "unmatched": 0,
+      "unmatched_breakdown": {},
+      "require_scene3_pass": true
+    },
+    {
+      "split": "test",
+      "input": "D:\\llm-agent\\code\\dataset_init\\outputs\\auto_balanced_samples.test.jsonl",
+      "total": 1105,
+      "scene0": 152,
+      "scene1": 665,
+      "scene2": 146,
+      "scene3": 142,
+      "unmatched": 0,
+      "unmatched_breakdown": {},
+      "require_scene3_pass": true
+    }
+  ]
+}
